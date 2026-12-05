@@ -113,6 +113,13 @@
 .row:not([data-line="ol"]) { counter-reset: ol; }
 .line { flex: 1; min-width: 0; display: block; border: 0; margin: 0; padding: 1px 2px; background: transparent; color: inherit; resize: none; overflow: hidden; outline: none; font: inherit; line-height: var(--lh); min-height: calc(1em * 1.6); white-space: pre-wrap; overflow-wrap: anywhere; }
 .line::placeholder { color: var(--ink-3); }
+/* Inline Markdown: the formatted copy lies over the line until the line takes focus. */
+.row[data-rich] .line:not(.rich):not(:focus) { color: transparent; }
+.rich { position: absolute; top: 0; right: 0; pointer-events: none; height: auto; min-height: 0; }
+.row[data-line="todo"] .rich { margin-left: 25px; }
+.row[data-rich] .line:focus ~ .rich { display: none; }
+.rich strong { font-weight: 700; }
+.rich code { font-family: var(--font-mono, ui-monospace, monospace); font-size: .9em; padding: 0 .25em; border-radius: 4px; background: color-mix(in srgb, currentColor 10%, transparent); }
 .row[data-line="p"] .line:not(:focus)::placeholder { color: transparent; }
 .lines[data-single] .row[data-line="p"] .line::placeholder { color: var(--ink-3); }
 .row[data-line="h1"] .line { font: var(--h-weight) 2em/1.15 var(--f-head); letter-spacing: -.02em; padding-top: .35em; }
