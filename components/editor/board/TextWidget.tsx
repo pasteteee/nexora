@@ -12,6 +12,19 @@ let openSeq = 0;
 const nextOpen = () => ++openSeq;
 const LIST = new Set<LineType>(["li", "ol", "todo"]);
 
+/** Inline Markdown of a line: **bold**, *italic*, ~~strike~~, `code`. Shown over the line while it is not being edited. */
+const INLINE = /(\*\*[^*\n]+\*\*|~~[^~\n]+~~|`[^`\n]+`|\*[^*\s][^*\n]*\*)/g;
+export const hasInline = (t: string) => { INLINE.lastIndex = 0; return INLINE.test(t); };
+export function inlineNodes(t: string): React.ReactNode[] {
+  return t.split(INLINE).filter(Boolean).map((part, i) => {
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) return <strong key={i}>{part.slice(2, -2)}</strong>;
+    if (part.startsWith("~~") && part.endsWith("~~") && part.length > 4) return <s key={i}>{part.slice(2, -2)}</s>;
+    if (part.startsWith("`") && part.endsWith("`") && part.length > 2) return <code key={i}>{part.slice(1, -1)}</code>;
+    if (part.startsWith("*") && part.endsWith("*") && part.length > 2) return <em key={i}>{part.slice(1, -1)}</em>;
+    return part;
+  });
+}
+
 /** Text widget: Markdown-style lines. `/` opens blocks and widgets above the line, nothing shifts. */
 export function TextWidget({ w }: { w: Widget }) {
   const api = useBoard();
@@ -72,6 +85,8 @@ export function TextWidget({ w }: { w: Widget }) {
       if (e.key === "Enter") { e.preventDefault(); const a = acts[slash.sel]; if (a) a.run(); else setSlash(null); return; }
       if (e.key === "Escape") { e.preventDefault(); setSlash(null); return; }
     }
+    // Esc finishes editing the line, as the guide says: the formatted text shows again.
+    if (e.key === "Escape") { e.preventDefault(); node.blur(); return; }
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       if (LIST.has(ln.t) && !len) { convert(ln, "p"); return; }
@@ -129,7 +144,8 @@ export function TextWidget({ w }: { w: Widget }) {
       if (ln.t === "math") return <MathLine key={ln.id} lid={ln.id} src={ln.src ?? ""} edit={api.edit} autoOpen={mathOpen?.lid === ln.id ? mathOpen.n : undefined}
         onChange={(src) => save(lines.map((l) => l.id === ln.id ? { ...l, src } : l))}
         onDone={() => afterMath(ln)} onRemove={() => removeLine(ln)} onNeighbour={(d) => neighbour(ln, d)} />;
-      return <div key={ln.id} className={s.row} data-line={ln.t} data-done={ln.t === "todo" && ln.done ? "" : undefined}>
+      const rich = hasInline(ln.text ?? "");
+      return <div key={ln.id} className={s.row} data-line={ln.t} data-done={ln.t === "todo" && ln.done ? "" : undefined} data-rich={rich || undefined}>
         {ln.t === "todo" && <input type="checkbox" checked={!!ln.done} disabled={!api.edit} aria-label="Готово"
           onChange={(e) => save(lines.map((l) => l.id === ln.id ? { ...l, done: e.target.checked } : l))} />}
         <AutoText className={s.line} data-lid={ln.id} value={ln.text ?? ""} readOnly={!api.edit}
@@ -137,6 +153,7 @@ export function TextWidget({ w }: { w: Widget }) {
           placeholder={api.edit ? LINE_PLACEHOLDER[ln.t] : undefined}
           onChange={(e) => onInput(e, ln)} onKeyDown={(e) => onKey(e, ln, i)} onPaste={(e) => onPaste(e, ln, i)}
           onBlur={() => { if (slash?.lid === ln.id) setTimeout(() => setSlash((cur) => cur?.lid === ln.id ? null : cur), 120); }} />
+        {rich && <div className={`${s.line} ${s.rich}`} aria-hidden>{inlineNodes(ln.text ?? "")}</div>}
       </div>;
     })}
     {slash && slashLine && menuActions(slashItems(slashLine, slash.q)).length > 0 && <Popover anchor={slash.anchor} onClose={() => setSlash(null)} wide role="presentation">
